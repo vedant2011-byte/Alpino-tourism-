@@ -12,15 +12,6 @@ const MAX_LOAD_MS = 7000;
 const RADIUS = 92;
 const CENTER = 100;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const STEP_COUNT = 4;
-
-function attemptSeek(video: HTMLVideoElement, time: number) {
-  try {
-    video.currentTime = time;
-  } catch {
-    /* seeking can fail before the metadata is ready */
-  }
-}
 
 const CAR_PATH =
   "M7.6 9.1 9.3 6.4c.4-.6 1-.9 1.7-.9h5.4c.7 0 1.3.3 1.7.9l1.7 2.7 2 .6c.6.2 1 .7 1 1.3v1.6c0 .5-.4.9-.9.9h-1.1a2.5 2.5 0 0 1-4.9 0H9.8a2.5 2.5 0 0 1-4.9 0H4.1c-.5 0-.9-.4-.9-.9V10c0-.5.3-.9.8-1l3.6-.4Zm2.1-.9-1.2 1.9 9.9.2-1.1-2.1a.4.4 0 0 0-.3-.2H9.9a.4.4 0 0 0-.2.2Z";
@@ -41,11 +32,6 @@ export default function IntroExperience() {
   const carRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<SVGCircleElement | null>(null);
   const pctRef = useRef<HTMLSpanElement | null>(null);
-  const stepRef = useRef(0);
-  const targetTimeRef = useRef(0);
-  const wheelAccumRef = useRef(0);
-  const lastStepRef = useRef(0);
-  const touchStartRef = useRef<number | null>(null);
 
   const setProgressMonotonic = useCallback((value: number) => {
     if (value < progressRef.current) return;
@@ -206,113 +192,28 @@ export default function IntroExperience() {
     return () => cancelAnimationFrame(frame);
   }, [mounted, phase, setProgressMonotonic]);
 
-  // Scroll-driven film: four scrolls advance the film in four smooth parts.
+  // Play the film through once the loader has completed, then enter the site.
   useEffect(() => {
     if (phase !== "video") return;
     const video = videoRef.current;
     if (!video) return;
 
-    video.pause();
-    attemptSeek(video, 0);
-    stepRef.current = 0;
-    targetTimeRef.current = 0;
-    wheelAccumRef.current = 0;
-    lastStepRef.current = 0;
-
-    let frame = 0;
-    const smooth = () => {
-      const el = videoRef.current;
-      if (el && Number.isFinite(el.duration) && el.duration > 0) {
-        const diff = targetTimeRef.current - el.currentTime;
-        if (Math.abs(diff) > 0.015) {
-          attemptSeek(el, el.currentTime + diff * 0.16);
-        }
+    void (async () => {
+      try {
+        video.muted = true;
+        await video.play();
+      } catch {
+        /* browsers can refuse autoplay; the film then waits on its poster */
       }
-      frame = requestAnimationFrame(smooth);
-    };
-    frame = requestAnimationFrame(smooth);
-
-    const advance = () => {
-      const el = videoRef.current;
-      if (!el || stepRef.current >= STEP_COUNT) return;
-      const now = performance.now();
-      if (now - lastStepRef.current < 320) return;
-      lastStepRef.current = now;
-
-      stepRef.current += 1;
-      const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 10;
-      targetTimeRef.current = Math.min(
-        duration - 0.05,
-        (duration * stepRef.current) / STEP_COUNT,
-      );
-
-      if (stepRef.current >= STEP_COUNT) {
-        window.setTimeout(finish, 420);
-      }
-    };
-
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      if (event.deltaY <= 0) {
-        wheelAccumRef.current = 0;
-        return;
-      }
-      wheelAccumRef.current += event.deltaY;
-      if (wheelAccumRef.current >= 40) {
-        wheelAccumRef.current = 0;
-        advance();
-      }
-    };
-
-    const onTouchStart = (event: TouchEvent) => {
-      touchStartRef.current = event.touches[0]?.clientY ?? null;
-    };
-
-    const onTouchMove = (event: TouchEvent) => {
-      event.preventDefault();
-    };
-
-    const onTouchEnd = (event: TouchEvent) => {
-      const start = touchStartRef.current;
-      touchStartRef.current = null;
-      const end = event.changedTouches[0]?.clientY;
-      if (start === null || end === undefined) return;
-      if (start - end > 36) advance();
-    };
-
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        event.key === "ArrowDown" ||
-        event.key === "PageDown" ||
-        event.key === " " ||
-        event.key === "Enter"
-      ) {
-        event.preventDefault();
-        advance();
-      }
-    };
+    })();
 
     const safety = window.setTimeout(() => {
       const el = videoRef.current;
       if (!el || el.readyState < 2) setVideoFailed(true);
     }, 6000);
 
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    window.addEventListener("keydown", onKey);
-
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(safety);
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [phase, finish]);
+    return () => window.clearTimeout(safety);
+  }, [phase]);
 
   // Global replay trigger from the footer.
   useEffect(() => {
@@ -364,6 +265,7 @@ export default function IntroExperience() {
             poster="/images/hero-alpine.jpg"
             muted
             playsInline
+            autoPlay
             preload="auto"
             onPlaying={() => {
               setVideoFailed(false);
