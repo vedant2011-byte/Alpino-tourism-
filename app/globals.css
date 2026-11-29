@@ -741,24 +741,6 @@ ol {
   );
 }
 
-.intro__video-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 4;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.intro__video-progress span {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: linear-gradient(90deg, var(--gold-deep), var(--gold-light));
-  transition: width 0.25s linear;
-}
-
 .intro__fallback {
   position: absolute;
   inset: 0;
