@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Reveal from "@/components/Reveal";
 
 type SectionHeadProps = {
   eyebrow: string;
@@ -28,14 +29,18 @@ export default function SectionHead({
           : undefined
       }
     >
-      <div>
+      <Reveal>
         <p className={`eyebrow${align === "center" ? " eyebrow--center" : ""}`}>
           {eyebrow}
         </p>
         <h2 className="section-head__title">{title}</h2>
         {text && <p className="section-head__text">{text}</p>}
-      </div>
-      {aside && <div className="section-head__aside">{aside}</div>}
+      </Reveal>
+      {aside && (
+        <Reveal className="section-head__aside" delay={140}>
+          {aside}
+        </Reveal>
+      )}
     </div>
   );
 }
